@@ -30,6 +30,7 @@ def main():
     if not consent(): print("Band kar diya.");return
     print("System:",platform.system(),platform.release())
     print("Real-time protection: ON | Cloud updates: wirelab.in")
+    print("Avantika AI: https://creative-scone-394868.netlify.app")
     folder=sys.argv[1] if len(sys.argv)>1 else os.path.expanduser("~")
     print("Scanning:",folder)
     t=scan(folder)
