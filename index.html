@@ -1,0 +1,1065 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>JARVIS Voice Agent</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        --bg:#02070d; --panel:rgba(6,24,38,.72); --panel2:rgba(8,32,50,.55);
+        --cyan:#38e1ff; --cyan-dim:#1a7f9e; --cyan-soft:#aeeaff;
+        --text:#dff6ff; --muted:#7fb8cc; --amber:#ffb454; --red:#ff5d6c;
+        --line:rgba(56,225,255,.28);
+      }
+      *{box-sizing:border-box}
+      html,body{margin:0;padding:0}
+      body{
+        background:
+          radial-gradient(900px 600px at 50% 38%, rgba(14,90,130,.35), transparent 65%),
+          radial-gradient(700px 500px at 85% 90%, rgba(10,60,100,.25), transparent 60%),
+          var(--bg);
+        color:var(--text);
+        font-family:"Rajdhani",system-ui,sans-serif;
+        min-height:100dvh;
+        padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+        overflow-x:hidden;
+      }
+      body::before{
+        content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+        background:
+          linear-gradient(rgba(56,225,255,.045) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(56,225,255,.045) 1px, transparent 1px);
+        background-size:44px 44px;
+        mask-image:radial-gradient(ellipse at 50% 40%, black 30%, transparent 85%);
+        -webkit-mask-image:radial-gradient(ellipse at 50% 40%, black 30%, transparent 85%);
+      }
+      .wrap{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:14px 16px 28px}
+
+      /* ---------- top HUD bar ---------- */
+      .topbar{
+        display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+        border:1px solid var(--line);border-radius:14px;padding:10px 16px;
+        background:var(--panel);backdrop-filter:blur(8px);
+      }
+      .brand{font-family:"Orbitron",sans-serif;font-weight:900;letter-spacing:.35em;font-size:1.05rem;color:var(--cyan-soft)}
+      .brand small{display:block;font-family:"Share Tech Mono",monospace;font-weight:400;letter-spacing:.18em;font-size:.62rem;color:var(--muted);margin-top:2px}
+      .sysstat{font-family:"Share Tech Mono",monospace;font-size:.72rem;color:var(--muted);text-align:right;line-height:1.5}
+      .sysstat b{color:var(--cyan);font-weight:400}
+      .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3dff8e;box-shadow:0 0 8px #3dff8e;margin-right:6px;vertical-align:1px}
+
+      /* ---------- layout ---------- */
+      .grid{display:grid;grid-template-columns:290px minmax(0,1fr) 330px;gap:16px;margin-top:16px;align-items:start}
+      .grid>*{min-width:0}
+      @media(max-width:1020px){.grid{grid-template-columns:1fr 1fr}.stage{grid-column:1/-1;order:-1}}
+      @media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}.stage{order:-1}.cap span{min-width:0;overflow-wrap:break-word}}
+
+      .panel{
+        border:1px solid var(--line);border-radius:16px;background:var(--panel);
+        backdrop-filter:blur(8px);padding:16px;position:relative;
+      }
+      .panel::before,.panel::after{content:"";position:absolute;width:16px;height:16px;border-color:var(--cyan);border-style:solid;opacity:.8}
+      .panel::before{top:-1px;left:-1px;border-width:2px 0 0 2px;border-top-left-radius:16px}
+      .panel::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0;border-bottom-right-radius:16px}
+      .panel h2{
+        font-family:"Share Tech Mono",monospace;font-size:.72rem;letter-spacing:.3em;color:var(--cyan);
+        margin:0 0 12px;font-weight:400;text-transform:uppercase;
+      }
+
+      /* capabilities */
+      .cap{
+        display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;cursor:pointer;
+        background:var(--panel2);border:1px solid rgba(56,225,255,.16);border-radius:12px;
+        padding:11px 12px;margin-bottom:9px;color:var(--text);font-family:inherit;min-height:44px;
+        transition:border-color .2s, background .2s;
+      }
+      .cap:hover,.cap:focus-visible{border-color:var(--cyan);background:rgba(14,60,88,.6);outline:none}
+      .cap svg{flex:0 0 22px;margin-top:2px}
+      .cap b{display:block;font-size:1rem;letter-spacing:.04em}
+      .cap span{display:block;color:var(--muted);font-size:.86rem;line-height:1.3}
+      .chips{display:flex;flex-wrap:wrap;gap:8px}
+      .chip{
+        cursor:pointer;font-family:"Share Tech Mono",monospace;font-size:.74rem;color:var(--cyan-soft);
+        background:rgba(56,225,255,.07);border:1px solid var(--line);border-radius:999px;
+        padding:9px 13px;min-height:36px;
+      }
+      .chip:hover,.chip:focus-visible{background:rgba(56,225,255,.18);outline:none}
+
+      /* ---------- stage / orb ---------- */
+      .stage{text-align:center;padding:8px 10px 18px}
+      .orbbox{position:relative;width:min(360px,86vw);aspect-ratio:1;margin:6px auto 0}
+      #orb{width:100%;height:100%;display:block}
+      .status{
+        font-family:"Orbitron",sans-serif;letter-spacing:.42em;font-size:.82rem;color:var(--cyan);
+        margin-top:2px;text-transform:uppercase;text-indent:.42em;
+      }
+      .subtitle{color:var(--muted);font-size:1.02rem;margin:6px auto 0;max-width:430px;line-height:1.4;min-height:2.6em}
+      .subtitle .heard{color:var(--cyan-soft)}
+      .microw{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:14px;flex-wrap:wrap}
+      .mic{
+        width:84px;height:84px;border-radius:50%;cursor:pointer;position:relative;
+        border:2px solid var(--cyan);color:#03222e;
+        background:radial-gradient(circle at 50% 35%, #d9f8ff, var(--cyan) 55%, #0e7ea6);
+        box-shadow:0 0 34px rgba(56,225,255,.55), inset 0 0 18px rgba(255,255,255,.5);
+        display:flex;align-items:center;justify-content:center;
+        transition:transform .15s;
+      }
+      .mic:active{transform:scale(.95)}
+      .mic:focus-visible{outline:3px solid var(--cyan-soft);outline-offset:3px}
+      .mic.listening{background:radial-gradient(circle at 50% 35%,#ffe3e6,var(--red) 55%,#a61e2c);border-color:var(--red);box-shadow:0 0 40px rgba(255,93,108,.65)}
+      .mic .ping{position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--cyan);opacity:0;pointer-events:none}
+      .mic.listening .ping{animation:ping 1.4s ease-out infinite;border-color:var(--red)}
+      @keyframes ping{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.55);opacity:0}}
+      .miclabel{font-family:"Share Tech Mono",monospace;font-size:.72rem;letter-spacing:.22em;color:var(--muted);text-transform:uppercase}
+      .toggles{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+      .tgl{
+        cursor:pointer;font-family:"Share Tech Mono",monospace;font-size:.74rem;letter-spacing:.08em;
+        color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:999px;
+        padding:9px 14px;min-height:38px;
+      }
+      .tgl[aria-pressed="true"]{color:#03222e;background:var(--cyan);border-color:var(--cyan);font-weight:700}
+      .typerow{display:flex;gap:8px;max-width:520px;margin:16px auto 0}
+      .typerow input{
+        flex:1;min-width:0;background:rgba(3,18,28,.85);border:1px solid var(--line);border-radius:12px;
+        color:var(--text);font-family:inherit;font-size:1.05rem;padding:12px 14px;min-height:48px;
+      }
+      .typerow input:focus{outline:none;border-color:var(--cyan)}
+      .typerow input::placeholder{color:#5d8fa3}
+      .send{
+        cursor:pointer;border:none;border-radius:12px;padding:0 20px;min-height:48px;
+        background:linear-gradient(180deg,#6decff,#17a8cf);color:#03222e;
+        font-family:"Orbitron",sans-serif;font-weight:700;letter-spacing:.12em;font-size:.8rem;
+      }
+      .notice{
+        max-width:520px;margin:14px auto 0;border:1px solid rgba(255,180,84,.5);color:#ffd9a3;
+        background:rgba(80,50,5,.35);border-radius:12px;padding:11px 14px;font-size:.95rem;line-height:1.45;display:none;
+      }
+      .timerbox{
+        display:none;margin:14px auto 0;max-width:320px;border:1px solid var(--line);border-radius:14px;
+        padding:10px;background:var(--panel2);
+      }
+      .timerbox .t{font-family:"Orbitron",sans-serif;font-size:2rem;font-weight:700;color:var(--cyan-soft);letter-spacing:.15em}
+      .timerbox .l{font-family:"Share Tech Mono",monospace;font-size:.68rem;letter-spacing:.3em;color:var(--muted)}
+
+      /* ---------- transcript / notes ---------- */
+      .log{max-height:380px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px;scrollbar-width:thin}
+      .msg{border-radius:12px;padding:10px 13px;line-height:1.45;font-size:1rem;max-width:94%}
+      .msg .who{font-family:"Share Tech Mono",monospace;font-size:.64rem;letter-spacing:.28em;display:block;margin-bottom:3px}
+      .msg.user{align-self:flex-end;background:rgba(56,225,255,.14);border:1px solid rgba(56,225,255,.35)}
+      .msg.user .who{color:var(--cyan)}
+      .msg.jarvis{align-self:flex-start;background:rgba(10,40,60,.75);border:1px solid rgba(56,225,255,.18)}
+      .msg.jarvis .who{color:var(--amber)}
+      .msg a{color:var(--cyan);font-weight:700}
+      .empty{color:var(--muted);font-size:.98rem;line-height:1.5}
+      .notes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+      .notes li{
+        background:var(--panel2);border:1px solid rgba(56,225,255,.16);border-radius:10px;
+        padding:9px 12px;font-size:.98rem;line-height:1.4;display:flex;justify-content:space-between;gap:10px;
+      }
+      .notes time{font-family:"Share Tech Mono",monospace;font-size:.66rem;color:var(--muted);white-space:nowrap;padding-top:3px}
+      .btnrow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+      .btn{
+        cursor:pointer;font-family:"Share Tech Mono",monospace;font-size:.74rem;letter-spacing:.06em;
+        color:var(--cyan-soft);background:rgba(56,225,255,.08);border:1px solid var(--line);
+        border-radius:10px;padding:10px 14px;min-height:40px;text-decoration:none;display:inline-flex;align-items:center;
+      }
+      .btn:hover{background:rgba(56,225,255,.18)}
+      .draft{
+        white-space:pre-wrap;background:rgba(3,18,28,.85);border:1px solid rgba(56,225,255,.2);
+        border-radius:12px;padding:13px;font-size:.98rem;line-height:1.55;color:var(--text);
+      }
+      .stack{display:flex;flex-direction:column;gap:16px}
+
+      /* ---------- free AI model section ---------- */
+      .model{margin-top:16px}
+      .model-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+      .model-head h2{margin-bottom:4px}
+      .model-title{font-family:"Orbitron",sans-serif;font-weight:900;letter-spacing:.14em;font-size:clamp(1.25rem,3.4vw,1.9rem);color:var(--cyan-soft);line-height:1.25}
+      .model-sub{color:var(--muted);font-size:1.04rem;line-height:1.5;max-width:760px;margin:8px 0 0}
+      .phase{font-family:"Share Tech Mono",monospace;font-size:.72rem;letter-spacing:.14em;color:#03222e;background:var(--amber);border-radius:999px;padding:8px 13px;max-width:100%;text-align:center;line-height:1.5;overflow-wrap:break-word}
+      .qualities{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+      @media(max-width:1020px){.qualities{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media(max-width:640px){.qualities{grid-template-columns:minmax(0,1fr)}}
+      .quality{background:var(--panel2);border:1px solid rgba(56,225,255,.16);border-radius:12px;padding:13px 14px}
+      .quality .no{font-family:"Share Tech Mono",monospace;font-size:.7rem;letter-spacing:.24em;color:var(--amber)}
+      .quality b{display:block;font-size:1.08rem;letter-spacing:.03em;margin:4px 0 3px}
+      .quality p{margin:0;color:var(--muted);font-size:.96rem;line-height:1.45}
+      .model-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+      @media(max-width:860px){.model-cols{grid-template-columns:minmax(0,1fr)}}
+      .hwrow{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:9px 2px;border-bottom:1px solid rgba(56,225,255,.12);font-size:1rem;line-height:1.4}
+      .hwrow:last-child{border-bottom:none}
+      .hwrow span{color:var(--muted)}
+      .hwrow b{color:var(--cyan-soft);text-align:right}
+      .pitch{background:rgba(3,18,28,.85);border:1px solid rgba(255,180,84,.4);border-radius:12px;padding:14px;font-size:1.02rem;line-height:1.6}
+      .pitch + .pitch{margin-top:12px}
+      .pitch .who{font-family:"Share Tech Mono",monospace;font-size:.64rem;letter-spacing:.28em;color:var(--amber);display:block;margin-bottom:6px}
+      .honest{color:var(--muted);font-size:.95rem;line-height:1.5;margin:14px 0 0}
+      footer{
+        margin-top:18px;text-align:center;font-family:"Share Tech Mono",monospace;
+        font-size:.7rem;letter-spacing:.22em;color:#4d7d91;text-transform:uppercase;line-height:1.9;
+      }
+      @media (prefers-reduced-motion: reduce){
+        .mic.listening .ping{animation:none}
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="topbar">
+        <div class="brand">J.A.R.V.I.S<small>JUST A RATHER VERY INTELLIGENT SYSTEM</small></div>
+        <div class="sysstat">
+          <div><span class="dot"></span><b>SYSTEM ONLINE</b> · VOICE INTERFACE</div>
+          <div id="clock">--:--:--</div>
+        </div>
+      </header>
+
+      <div class="grid">
+        <!-- capabilities -->
+        <aside class="panel" aria-label="Capabilities">
+          <h2>Capabilities</h2>
+          <button class="cap" data-say="Hello JARVIS">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38e1ff" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+            <span><b>Voice Talk</b><span>Tap the mic and speak — JARVIS replies in your language</span></span>
+          </button>
+          <button class="cap" data-say="Note down team meeting tomorrow morning">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38e1ff" stroke-width="1.8" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>
+            <span><b>Meeting Notes</b><span>Say “Note down…” and JARVIS saves it</span></span>
+          </button>
+          <button class="cap" data-say="Write an email for a payment reminder">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38e1ff" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+            <span><b>Email Draft</b><span>Dictate an email draft by voice</span></span>
+          </button>
+          <button class="cap" data-say="Explain GST">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38e1ff" stroke-width="1.8" stroke-linecap="round"><path d="M4 19V6a2 2 0 0 1 2-2h13v13H6a2 2 0 0 0-2 2Zm0 0a2 2 0 0 0 2 2h13"/></svg>
+            <span><b>Study Helper</b><span>“Explain GST”, “What is AI” — in simple words</span></span>
+          </button>
+          <button class="cap" data-say="What is 18 percent GST on 10000">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38e1ff" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></svg>
+            <span><b>Calculator + GST</b><span>Instant maths and GST calculations</span></span>
+          </button>
+          <button class="cap" data-say="Set a timer for 2 minutes">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38e1ff" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>
+            <span><b>Timer</b><span>“Set a timer for 5 minutes”</span></span>
+          </button>
+
+          <button class="cap" data-say="Model ki qualities batao">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffb454" stroke-width="1.8" stroke-linecap="round"><path d="M12 3l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 8.7l5.4-.8z"/></svg>
+            <span><b>Free AI Model</b><span>Model ki khoobiyan — govt ko batane wali list</span></span>
+          </button>
+
+          <h2 style="margin-top:18px">Try Saying</h2>
+          <div class="chips">
+            <button class="chip" data-say="Who are you">“Who are you?”</button>
+            <button class="chip" data-say="What time is it">“What time is it?”</button>
+            <button class="chip" data-say="Tell me a joke">“Tell me a joke”</button>
+            <button class="chip" data-say="Explain fibre optic">“Explain fibre optic”</button>
+            <button class="chip" data-say="250 times 40">“250 × 40?”</button>
+            <button class="chip" data-say="Shayari sunao">“Shayari sunao” (Hindi)</button>
+            <button class="chip" data-say="Hardware list batao">“Hardware list batao”</button>
+            <button class="chip" data-say="Govt ko kaise explain karu">“Govt ko kaise explain karu?”</button>
+          </div>
+        </aside>
+
+        <!-- stage -->
+        <section class="stage" aria-label="JARVIS voice stage">
+          <div class="orbbox"><canvas id="orb" width="720" height="720" aria-hidden="true"></canvas></div>
+          <div class="status" id="status">Standby</div>
+          <p class="subtitle" id="subtitle">Tap the mic and speak — <span class="heard">“Hello JARVIS”</span><br/>English by default · Hindi me bologe, to jawab bhi Hindi me milega</p>
+
+          <div class="microw">
+            <div style="text-align:center">
+              <button class="mic" id="micBtn" aria-label="Tap to speak">
+                <span class="ping"></span>
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+              </button>
+              <div class="miclabel" id="micLabel" style="margin-top:9px">Tap &amp; Speak</div>
+            </div>
+          </div>
+
+          <div class="toggles">
+            <button class="tgl" id="langHi" aria-pressed="false">हिंदी / Hinglish</button>
+            <button class="tgl" id="langEn" aria-pressed="true">English (Default)</button>
+            <button class="tgl" id="convMode" aria-pressed="false">Conversation Mode</button>
+            <button class="tgl" id="testVoice" aria-pressed="false">Test Voice / Awaaz Test</button>
+            <button class="tgl" id="stopBtn" aria-pressed="false">Stop Voice</button>
+          </div>
+          <div class="miclabel" style="margin-top:9px">Replies mirror your language — speak Hindi, hear Hindi</div>
+
+          <form class="typerow" id="typeForm">
+            <input id="typeInput" type="text" autocomplete="off" placeholder="Or type your question here…" aria-label="Type your question" />
+            <button class="send" type="submit">ASK</button>
+          </form>
+
+          <div class="notice" id="notice" role="alert"></div>
+
+          <div class="timerbox" id="timerBox">
+            <div class="l">TIMER</div>
+            <div class="t" id="timerText">00:00</div>
+            <button class="btn" id="timerCancel" style="margin-top:8px">Cancel Timer</button>
+          </div>
+        </section>
+
+        <!-- right column -->
+        <div class="stack">
+          <section class="panel" aria-label="Conversation">
+            <h2>Conversation</h2>
+            <div class="log" id="log">
+              <p class="empty" id="logEmpty">Your conversation will appear here. Tap the mic and say “Hello JARVIS”, or tap any feature to try it. Speak in Hindi and JARVIS will reply in Hindi.</p>
+            </div>
+          </section>
+
+          <section class="panel" id="draftPanel" aria-label="Email draft" hidden>
+            <h2>Email Draft</h2>
+            <div class="draft" id="draftText"></div>
+            <div class="btnrow">
+              <button class="btn" id="copyDraft">Copy Draft</button>
+              <a class="btn" id="mailDraft" href="#">Open in Mail App</a>
+            </div>
+          </section>
+
+          <section class="panel" aria-label="Notes">
+            <h2>Notes</h2>
+            <ul class="notes" id="notesList"></ul>
+            <p class="empty" id="notesEmpty">No notes yet. Say — “Note down, call the client tomorrow”.</p>
+            <div class="btnrow">
+              <button class="btn" id="downloadNotes">Download Notes</button>
+              <button class="btn" id="clearNotes">Clear</button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- free AI model -->
+      <section class="panel model" aria-label="Free AI model and its qualities">
+        <div class="model-head">
+          <div>
+            <h2>Free AI Model · Top Notch Quality</h2>
+            <div class="model-title">JARVIS FREE AI MODEL</div>
+            <p class="model-sub">Apna khud ka AI model — bilkul free, apne computer par chalega, Hindi-Hinglish-English me bolega, aur ARTEX-style defensive cyber security ke saath. Neeche iski saari khoobiyon ki list hai — govt ko explain karte waqt yahi points bolne hain, Sir.</p>
+          </div>
+          <span class="phase">PHASE-1 DEMO LIVE · FULL MODEL FUNDING KE BAAD</span>
+        </div>
+
+        <div class="qualities" id="qualitiesList">
+          <div class="quality"><span class="no">KHOOBI 01</span><b>Bilkul Free — Zero Monthly Cost</b><p>Koi subscription, koi per-token charge nahi. Ek baar apna hardware lag gaya, phir unlimited use — har mahine ka kharcha zero.</p></div>
+          <div class="quality"><span class="no">KHOOBI 02</span><b>Top Notch Quality ka Lakshya</b><p>Bade free/open model ko apne kaam ke data par fine-tune karke top paid model ke barabar quality — khaaskar apne kaam me usse aage.</p></div>
+          <div class="quality"><span class="no">KHOOBI 03</span><b>ARTEX-Style Cyber Security</b><p>Defensive suraksha: scam/fraud pehchan, suspicious activity par alert, secure password aur config ki guidance — system ko hamle se bachana.</p></div>
+          <div class="quality"><span class="no">KHOOBI 04</span><b>Hindi · Hinglish · English Voice</b><p>Bolkar kaam karwaye, jawab usi bhasha me milega jis me aap bolenge. Gaon-shahar, har aadmi ke liye asaan.</p></div>
+          <div class="quality"><span class="no">KHOOBI 05</span><b>Data Apne Paas — Full Privacy</b><p>Data bahar ke cloud par nahi jayega. Sab kuch apne PC aur NAS par rahega — govt aur company data ke liye sabse surakshit.</p></div>
+          <div class="quality"><span class="no">KHOOBI 06</span><b>Offline Bhi Chalega</b><p>Internet band ho tab bhi model kaam karega, kyunki ye apne computer par hai — kisi bahari server par nirbhar nahi.</p></div>
+          <div class="quality"><span class="no">KHOOBI 07</span><b>Apna Hardware, Apna Control</b><p>128GB RAM, 4 GPU (kul 48GB VRAM), 10TB storage + NAS, Threadripper processor, Ubuntu Linux — poora system hamare haath me.</p></div>
+          <div class="quality"><span class="no">KHOOBI 08</span><b>Power Backup Ready</b><p>Bijli jaane par UPS/inverter backup — kaam bhi nahi rukega aur data bhi safe rahega.</p></div>
+          <div class="quality"><span class="no">KHOOBI 09</span><b>Fibre / Network Expert</b><p>Wirelab ke fibre network, customer complaint, GST hisaab aur billing jaise roz ke kaam me seedhi madad.</p></div>
+          <div class="quality"><span class="no">KHOOBI 10</span><b>Govt Kaam ke Liye Ready</b><p>Tender padhna, letter/email draft, meeting notes, document asaan bhasha me samjhana — sarkari kaam tez aur saaf.</p></div>
+          <div class="quality"><span class="no">KHOOBI 11</span><b>Study Helper</b><p>PCS/PET, CEH aur computer ki padhai asaan bhasha me — students aur staff dono ke liye muft teacher.</p></div>
+          <div class="quality"><span class="no">KHOOBI 12</span><b>Badhta Hua System (Scalable)</b><p>2 GPU se shuru karke 4 GPU tak, RAM aur storage bhi badh sakta hai. Team ke kai log ek saath local network par use kar sakenge.</p></div>
+        </div>
+
+        <div class="model-cols">
+          <div>
+            <h2>Hardware Blueprint — Assemble List</h2>
+            <div class="hwrow"><span>Processor</span><b>AMD Threadripper 7960X · lagbhag ₹1.3 lakh</b></div>
+            <div class="hwrow"><span>GPU (divide karke)</span><b>4 GPU · kul 48GB VRAM</b></div>
+            <div class="hwrow"><span>RAM (divide karke)</span><b>128GB · 4 × 32GB</b></div>
+            <div class="hwrow"><span>Storage</span><b>10TB SSD/HDD + NAS drive</b></div>
+            <div class="hwrow"><span>Motherboard</span><b>Threadripper (TRX50) board</b></div>
+            <div class="hwrow"><span>Power Supply</span><b>1600W PSU</b></div>
+            <div class="hwrow"><span>Operating System</span><b>Ubuntu Linux (free)</b></div>
+            <div class="hwrow"><span>Power Backup</span><b>UPS / Inverter — bijli jaye to bhi chale</b></div>
+            <div class="hwrow"><span>Shuruaati Option</span><b>Second-hand setup lagbhag ₹2–4 lakh se shuru</b></div>
+            <p class="honest">Ek bada 48GB GPU akela lagbhag ₹6.75 lakh ka padta hai — isiliye 4 chhote GPU me divide karna sasta aur behtar rahega. Final price second-hand market par nirbhar karegi. Funding milte hi ye system assemble hoga.</p>
+          </div>
+          <div>
+            <h2>Govt Ko Explain Karne Ke Liye — Ready Script</h2>
+            <div class="pitch"><span class="who">HINGLISH ME BOLNE KE LIYE</span>“Sir/Madam, hum ek bilkul free AI model bana rahe hain jo hamare apne computer par chalega. Iska data bahar kisi cloud par nahi jayega, ye Hindi, Hinglish aur English me bolega, cyber security me madad karega, aur iska har mahine ka kharcha zero hoga. Funding mile to hum 128GB RAM, 4 GPU aur 10TB storage wala system assemble karke ise top-notch quality par le jayenge — ye Shahjahanpur se banna wala apna Indian AI system hoga.”</div>
+            <div class="pitch"><span class="who">IN ENGLISH</span>“Sir/Madam, we are building a completely free AI model that runs on our own computer. Its data never leaves our premises, it speaks Hindi, Hinglish and English, it assists with defensive cyber security, and it has zero monthly cost. With funding, we will assemble a system with 128GB RAM, four GPUs and 10TB storage to take it to top-notch quality — an Indian AI system built from Shahjahanpur.”</div>
+            <div class="btnrow">
+              <button class="btn" id="copyQualities">Copy Khoobi List</button>
+              <button class="btn" id="downloadQualities">Download List (.txt)</button>
+              <button class="btn" data-say="Model ki qualities batao">Voice Me Suno</button>
+            </div>
+          </div>
+        </div>
+        <p class="honest">Note, Sir: upar wala JARVIS is model ka Phase-1 live demo hai jo abhi browser me chal raha hai. Full top-quality model upar wale hardware par chalega — funding milte hi assemble karke usi par bada free model lagaya jayega.</p>
+      </section>
+
+      <footer>JARVIS Voice Agent · Free AI Model Blueprint<br/>Open in Chrome or Safari and allow the microphone</footer>
+    </div>
+
+    <script>
+      (function(){
+        "use strict";
+        var $ = function(id){ return document.getElementById(id); };
+        var statusEl=$("status"), subtitleEl=$("subtitle"), logEl=$("log"),
+            micBtn=$("micBtn"), micLabel=$("micLabel"), noticeEl=$("notice");
+        var state="standby"; // standby | listening | thinking | speaking
+        var lang="en-IN", conversation=false, userName="", greeted=false, lastHindi=false; // English by default; replies mirror the spoken language
+        var notes=[], timerInt=null, timerEnd=0, audioCtx=null;
+
+        /* ---------- clock ---------- */
+        function tickClock(){
+          var d=new Date();
+          $("clock").textContent=d.toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short",year:"numeric"})+
+            " · "+d.toLocaleTimeString("en-IN",{hour12:true});
+        }
+        tickClock(); setInterval(tickClock,1000);
+
+        /* ---------- orb canvas ---------- */
+        var cv=$("orb"), ctx=cv.getContext("2d"), W=cv.width, C=W/2;
+        var particles=[];
+        for(var i=0;i<70;i++){ particles.push({a:Math.random()*Math.PI*2,r:150+Math.random()*150,s:.0006+Math.random()*.0022,sz:1+Math.random()*2.4}); }
+        var reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        function drawOrb(t){
+          ctx.clearRect(0,0,W,W);
+          var amp = state==="speaking" ? .5+.5*Math.abs(Math.sin(t*.012))*Math.abs(Math.sin(t*.0047))
+                  : state==="listening" ? .55+.45*Math.sin(t*.01)
+                  : state==="thinking" ? .4+.3*Math.sin(t*.02)
+                  : .22+.12*Math.sin(t*.0016);
+          var coreR=92+amp*26;
+          // outer glow
+          var g=ctx.createRadialGradient(C,C,10,C,C,330);
+          g.addColorStop(0,"rgba(120,235,255,"+(0.35+amp*0.3)+")");
+          g.addColorStop(.45,"rgba(30,160,210,"+(0.16+amp*0.14)+")");
+          g.addColorStop(1,"rgba(0,40,70,0)");
+          ctx.fillStyle=g; ctx.beginPath(); ctx.arc(C,C,330,0,Math.PI*2); ctx.fill();
+          // particles
+          ctx.fillStyle="rgba(140,235,255,.8)";
+          particles.forEach(function(p){
+            if(!reduced) p.a+=p.s*(state==="listening"?2.4:1);
+            var rr=p.r+Math.sin(t*.001+p.a*3)*7;
+            ctx.globalAlpha=.25+.55*Math.abs(Math.sin(p.a*2+t*.0008));
+            ctx.beginPath(); ctx.arc(C+Math.cos(p.a)*rr,C+Math.sin(p.a)*rr,p.sz,0,Math.PI*2); ctx.fill();
+          });
+          ctx.globalAlpha=1;
+          // rings
+          function ring(r,width,color,dash,rot){
+            ctx.save(); ctx.translate(C,C); ctx.rotate(rot);
+            ctx.strokeStyle=color; ctx.lineWidth=width; ctx.setLineDash(dash);
+            ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.stroke(); ctx.restore();
+          }
+          var sp=reduced?0:t*.00012;
+          ring(300,2,"rgba(56,225,255,.30)",[3,14],sp*2);
+          ring(268,10,"rgba(56,225,255,.20)",[46,26],-sp*3);
+          ring(238,2,"rgba(160,240,255,.55)",[120,40,8,40],sp*4);
+          ring(205,16,"rgba(30,170,220,.28)",[10,18],-sp*5);
+          ring(168,2,"rgba(160,240,255,.7)",[200,60],sp*6);
+          // tick marks
+          ctx.save(); ctx.translate(C,C); ctx.rotate(-sp*2);
+          ctx.strokeStyle="rgba(120,230,255,.65)"; ctx.lineWidth=3;
+          for(var k=0;k<60;k++){
+            var a=k/60*Math.PI*2, long=k%5===0;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a)*(long?282:290),Math.sin(a)*(long?282:290));
+            ctx.lineTo(Math.cos(a)*298,Math.sin(a)*298); ctx.stroke();
+          }
+          ctx.restore();
+          // core
+          var cg=ctx.createRadialGradient(C-24,C-30,8,C,C,coreR+30);
+          cg.addColorStop(0,"#ffffff");
+          cg.addColorStop(.35,"#bdf3ff");
+          cg.addColorStop(.7,"#38c8f2");
+          cg.addColorStop(1,"rgba(10,110,160,.15)");
+          ctx.fillStyle=cg; ctx.beginPath(); ctx.arc(C,C,coreR,0,Math.PI*2); ctx.fill();
+          ctx.strokeStyle="rgba(200,250,255,.9)"; ctx.lineWidth=3;
+          ctx.beginPath(); ctx.arc(C,C,coreR+10+amp*8,0,Math.PI*2); ctx.stroke();
+          // inner triangle (arc reactor)
+          ctx.save(); ctx.translate(C,C); ctx.rotate(reduced?0:t*.0004);
+          ctx.strokeStyle="rgba(255,255,255,.85)"; ctx.lineWidth=5; ctx.lineJoin="round";
+          ctx.beginPath();
+          for(var v=0;v<3;v++){
+            var va=v/3*Math.PI*2-Math.PI/2, vr=coreR*.52;
+            var x=Math.cos(va)*vr, y=Math.sin(va)*vr;
+            if(v===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+          }
+          ctx.closePath(); ctx.stroke(); ctx.restore();
+          requestAnimationFrame(drawOrb);
+        }
+        requestAnimationFrame(drawOrb);
+
+        function setState(s,label,sub){
+          state=s;
+          statusEl.textContent=label;
+          if(sub!=null) subtitleEl.innerHTML=sub;
+          micBtn.classList.toggle("listening",s==="listening");
+          micLabel.textContent = s==="listening" ? "Listening… tap to stop" : "Tap & Speak";
+        }
+
+        /* ---------- transcript ---------- */
+        function addMsg(who,text,html){
+          var e=$("logEmpty"); if(e) e.remove();
+          var div=document.createElement("div");
+          div.className="msg "+who;
+          var w=document.createElement("span"); w.className="who";
+          w.textContent = who==="user" ? "YOU" : "J.A.R.V.I.S";
+          div.appendChild(w);
+          if(html){ var s=document.createElement("span"); s.innerHTML=html; div.appendChild(s); }
+          else div.appendChild(document.createTextNode(text));
+          logEl.appendChild(div);
+          logEl.scrollTop=logEl.scrollHeight;
+        }
+        function showNotice(msg){ noticeEl.textContent=msg; noticeEl.style.display="block"; }
+        function hideNotice(){ noticeEl.style.display="none"; }
+
+        /* ---------- speech output ---------- */
+        var voices=[];
+        function loadVoices(){ voices=window.speechSynthesis?speechSynthesis.getVoices():[]; }
+        if(window.speechSynthesis){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices; }
+        var MALE_NAMES=/\b(hemant|madhur|kabir|daniel|george|ryan|rishi|david|mark|guy|christopher|eric|roger|steffan|brian|matthew|justin|joey|kevin|alex|fred|tom|aaron|arthur|gordon|lee|james|oliver|thomas|william|liam|noah|ravi|arjun|aditya|karan|prabhat|neeraj)\b/i;
+        var FEMALE_NAMES=/\b(lekha|kalpana|swara|veena|heera|priya|zira|hazel|susan|samantha|karen|moira|fiona|tessa|serena|allison|ava|joanna|salli|kimberly|amy|emma|nicole|aria|jenny|michelle|ana|catherine|kate|serena|martha|libby|sonia|neerja|ananya|kavya)\b/i;
+        function isMaleVoice(v){
+          if(!v) return false;
+          if(/female|woman/i.test(v.name)) return false;
+          return /\bmale\b/i.test(v.name) || MALE_NAMES.test(v.name);
+        }
+        function pickVoice(hindi){
+          if(!voices.length) return null;
+          var best=null, bestScore=-Infinity;
+          voices.forEach(function(v){
+            var lang=(v.lang||"").toLowerCase(), score=0;
+            if(hindi){
+              if(/^hi/.test(lang)) score+=50;
+              else if(lang==="en-in") score+=25; // Hinglish replies are Roman script; an Indian male voice is a good fallback
+              else if(/^en/.test(lang)) score+=5;
+              else return;
+            }else{
+              if(lang==="en-gb") score+=50;
+              else if(lang==="en-in") score+=35;
+              else if(/^en/.test(lang)) score+=25;
+              else return;
+            }
+            if(/female|woman/i.test(v.name) || FEMALE_NAMES.test(v.name)) score-=120;
+            else if(isMaleVoice(v)) score+=120;
+            if(/google|microsoft|natural|neural/i.test(v.name)) score+=6;
+            if(v.default) score+=2;
+            if(score>bestScore){ bestScore=score; best=v; }
+          });
+          return best;
+        }
+        /* iOS/in-app browsers only allow speech that starts from a direct
+           tap. Unlock synthesis on the first tap so later replies (after
+           recognition ends, a timer fires, etc.) are not silently dropped. */
+        var ttsUnlocked=false, speechGen=0;
+        function unlockTTS(){
+          if(ttsUnlocked||!window.speechSynthesis) return;
+          ttsUnlocked=true;
+          try{
+            speechSynthesis.resume();
+            var u=new SpeechSynthesisUtterance(" ");
+            u.volume=0;
+            speechSynthesis.speak(u);
+          }catch(e){}
+        }
+        document.addEventListener("pointerdown",unlockTTS,true);
+        document.addEventListener("keydown",unlockTTS,true);
+        function stopSpeaking(){
+          speechGen++;
+          if(window.speechSynthesis){ try{speechSynthesis.cancel();}catch(e){} }
+        }
+        function speechChunks(text){
+          var parts=text.match(/[^.!?।]+[.!?।]?\s*/g)||[text], chunks=[];
+          parts.forEach(function(p){
+            p=p.trim(); if(!p) return;
+            while(p.length>170){
+              var cut=p.lastIndexOf(", ",170);
+              if(cut<60) cut=p.lastIndexOf(" ",170);
+              if(cut<60) cut=170;
+              chunks.push(p.slice(0,cut+1).trim());
+              p=p.slice(cut+1).trim();
+            }
+            if(p) chunks.push(p);
+          });
+          return chunks.length?chunks:[text];
+        }
+        function speak(text,hindi,done){
+          lastHindi=!!hindi;
+          setState("speaking","Speaking",escapeHtml(text));
+          if(!window.speechSynthesis){
+            setState("standby","Standby",hindi?"Mic dabaiye aur boliye — ya neeche type kijiye.":"Tap the mic and speak — or type below.");
+            if(done)done();
+            return;
+          }
+          var gen=++speechGen;
+          var wasSpeaking=speechSynthesis.speaking||speechSynthesis.pending;
+          try{speechSynthesis.cancel();}catch(e){}
+          var chunks=speechChunks(text), idx=0, finished=false;
+          function finish(){
+            if(finished||gen!==speechGen) return;
+            finished=true;
+            setState("standby","Standby",hindi?"Mic dabaiye aur boliye — ya neeche type kijiye.":"Tap the mic and speak — or type below.");
+            if(done)done();
+            else if(conversation) setTimeout(startListening,450);
+          }
+          function next(){
+            if(gen!==speechGen) return;
+            if(idx>=chunks.length){ finish(); return; }
+            var chunk=chunks[idx++];
+            var u=new SpeechSynthesisUtterance(chunk);
+            var v=pickVoice(hindi);
+            if(v){ u.voice=v; u.lang=v.lang; } else u.lang=hindi?"hi-IN":"en-GB";
+            u.rate=hindi?1.05:1.08;
+            // Male voice preferred in pickVoice(); if the device only has a
+            // female/default voice, drop the pitch so it still sounds deeper.
+            u.pitch=isMaleVoice(v) ? (hindi?0.92:0.85) : (hindi?0.78:0.72);
+            var advanced=false, watchdog=null;
+            function advance(){
+              if(advanced||gen!==speechGen) return;
+              advanced=true;
+              if(watchdog) clearTimeout(watchdog);
+              next();
+            }
+            u.onend=u.onerror=advance;
+            /* Some browsers never fire onend (long utterances, iOS webviews),
+               which used to leave JARVIS stuck "speaking" and never replying
+               again. A generous watchdog moves on regardless. */
+            watchdog=setTimeout(function(){
+              if(gen!==speechGen||advanced) return;
+              try{speechSynthesis.cancel();}catch(e){}
+              setTimeout(advance,80);
+            },Math.min(22000,3500+chunk.length*115));
+            try{
+              speechSynthesis.resume();
+              speechSynthesis.speak(u);
+            }catch(e){ advance(); }
+          }
+          /* Cancelling and speaking in the same tick drops the utterance in
+             Chrome; a short gap after a real cancel avoids that. */
+          if(wasSpeaking) setTimeout(next,90); else next();
+        }
+        function escapeHtml(s){
+          return s.replace(/[&<>"']/g,function(c){
+            return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+          });
+        }
+
+        /* ---------- brain ---------- */
+        var jokesHi=[
+          "Sir, Wi-Fi aur rishton me ek hi problem hai — connection weak ho to sab pareshan ho jate hain.",
+          "Computer ne doctor se kaha, mujhe virus ho gaya hai. Doctor bola, Windows band karke so jao, subah update kar lena.",
+          "Sir, main kabhi thakta nahi, kabhi sota nahi — bas kabhi kabhi mic permission ka wait karta hu."
+        ];
+        var jokesEn=[
+          "Sir, Wi-Fi and relationships have the same problem — when the connection gets weak, everyone gets upset.",
+          "The computer told the doctor, I have a virus. The doctor said, shut Windows and sleep, update yourself in the morning.",
+          "Sir, I never get tired and I never sleep — I only wait for microphone permission."
+        ];
+        var shayari=[
+          "Khamoshi me bhi ek awaaz hoti hai, haar ke baad hi jeet ki shuruaat hoti hai. Jo gir ke sambhal jaye wahi sikandar hai, manzil unhi ko milti hai jinke iraade buland hote hain.",
+          "Waqt ne sikhaya hai chup rehna bhi ek hunar hai, har baat ka jawab dena zaroori nahi hota. Jo apni raah khud banata hai, uske liye duniya ki raay zaroori nahi hoti."
+        ];
+        var knowledge=[
+          {k:["gst","जीएसटी"],t:"GST matlab Goods and Services Tax. Ye ek indirect tax hai jo cheez kharidne ya service lene par lagta hai. India me iske slab hain 5, 12, 18 aur 28 percent. Business wale customer se GST lete hain aur sarkar ko jama karte hain, aur apni kharid par diye GST ka input credit mil jata hai.",en:"GST means Goods and Services Tax. It is an indirect tax charged when you buy goods or services. In India the slabs are 5, 12, 18 and 28 percent. Businesses collect GST from customers, pay it to the government, and claim input credit for the GST they paid on their own purchases."},
+          {k:["fibre","fiber","optic","फाइबर"],t:"Fibre optic cable me data light ki speed se travel karta hai. Cable ke andar baal se bhi patla glass fibre hota hai, usme laser light ke signals bheje jate hain. Isiliye fibre internet copper wire se bahut tez aur stable hota hai — yahi aapke Wirelab network ki taakat hai, Sir.",en:"In a fibre optic cable, data travels at the speed of light. Inside the cable is a glass fibre thinner than a hair, and laser light signals are sent through it. That is why fibre internet is much faster and more stable than copper wire — the strength of your Wirelab network, Sir."},
+          {k:["ai","artificial intelligence","machine learning","आर्टिफिशियल"],t:"AI matlab Artificial Intelligence — computer ko data se seekhna sikhana. Jaise bachcha examples dekh kar seekhta hai, AI model lakhon examples se pattern seekhta hai. Main bhi ek chhota sa demo hu, Sir — asli AI agent email, notes aur kaam bhi sambhal sakta hai.",en:"AI means Artificial Intelligence — teaching a computer to learn from data. Just as a child learns from examples, an AI model learns patterns from millions of examples. I am a small demo, Sir — a full AI agent can also handle email, notes and real work."},
+          {k:["photosynthesis","prakash sanshleshan","प्रकाश संश्लेषण"],t:"Photosynthesis woh process hai jisme paudhe suraj ki roshni, paani aur hawa ki carbon dioxide se apna khana, yani glucose, banate hain. Isi process me oxygen bahar nikalti hai — matlab paudhe hamari saans ka intezaam bhi karte hain.",en:"Photosynthesis is the process by which plants make their food, glucose, from sunlight, water and carbon dioxide from the air. Oxygen is released in the same process — so plants also arrange the air we breathe."},
+          {k:["gravity","gurutvakarshan","गुरुत्वाकर्षण"],t:"Gravity woh kheenchne wali taakat hai jisse Dharti har cheez ko apni taraf kheenchti hai. Isiliye seb neeche girta hai, upar nahi jata. Newton ne ise samjhaya tha, aur Einstein ne bataya ki ye space ke mudne se hoti hai.",en:"Gravity is the pulling force with which the Earth attracts everything towards itself. That is why an apple falls down, not up. Newton explained it, and Einstein showed it comes from the bending of space."},
+          {k:["internet","इंटरनेट"],t:"Internet duniya bhar ke computers ka jaal hai. Jab aap website kholte hain, aapka phone pehle DNS se uska address poochta hai, phir fibre aur servers ke through data chhote packets me aata jata hai — ye sab ek second se bhi kam me hota hai, Sir.",en:"The internet is a network of computers all over the world. When you open a website, your phone first asks DNS for its address, then data travels in small packets through fibre and servers — all in less than a second, Sir."},
+          {k:["photosynthesis"],t:""}
+        ];
+        function fmtNum(n){
+          return (Math.round(n*100)/100).toLocaleString("en-IN",{maximumFractionDigits:2});
+        }
+        function tryMath(q,hindi){
+          var s=" "+q.toLowerCase()+" ";
+          // GST / percent: "10000 par 18 percent gst" / "200 ka 18%"
+          var m=s.match(/(\d+(?:\.\d+)?)\s*(?:par|ka|ke|on|of)?\s*(\d+(?:\.\d+)?)\s*(?:percent|pratishat|%)/);
+          if(m && /(gst|percent|pratishat|%)/.test(s)){
+            var base=parseFloat(m[1]), pct=parseFloat(m[2]), tax=base*pct/100;
+            if(/gst/.test(s))
+              return hindi ? "Sir, "+fmtNum(base)+" rupaye par "+pct+" percent GST hota hai "+fmtNum(tax)+" rupaye. Total bill hoga "+fmtNum(base+tax)+" rupaye."
+                           : "Sir, "+pct+" percent GST on "+fmtNum(base)+" rupees is "+fmtNum(tax)+" rupees. The total bill will be "+fmtNum(base+tax)+" rupees.";
+            return hindi ? "Sir, "+fmtNum(base)+" ka "+pct+" percent hota hai "+fmtNum(tax)+"."
+                         : "Sir, "+pct+" percent of "+fmtNum(base)+" is "+fmtNum(tax)+".";
+          }
+          // arithmetic with words or symbols
+          var t=s.replace(/plus|jod|jama/g,"+").replace(/minus|ghata/g,"-")
+                 .replace(/guna|multiply|times|into|×/g,"*")
+                 .replace(/bhaag|divide|divided by|÷/g,"/")
+                 .replace(/kitna|hota|hai|hoga|barabar|equals?|\?/g," ");
+          var tokens=t.match(/\d+(?:\.\d+)?|[+\-*/]/g);
+          if(tokens && tokens.length>=3 && tokens.length%2===1){
+            var nums=[],ops=[],ok=true;
+            tokens.forEach(function(tok,i){
+              if(i%2===0){ var n=parseFloat(tok); if(isNaN(n))ok=false; nums.push(n); }
+              else { if("+-*/".indexOf(tok)<0)ok=false; ops.push(tok); }
+            });
+            if(ok && ops.length){
+              // * and / first
+              for(var i=0;i<ops.length;i++){
+                if(ops[i]==="*"||ops[i]==="/"){
+                  if(ops[i]==="/"&&nums[i+1]===0) return hindi?"Sir, zero se divide nahi ho sakta.":"Sir, division by zero is not possible.";
+                  nums.splice(i,2,ops[i]==="*"?nums[i]*nums[i+1]:nums[i]/nums[i+1]);
+                  ops.splice(i,1); i--;
+                }
+              }
+              var ans=nums[0];
+              for(var j=0;j<ops.length;j++) ans = ops[j]==="+"?ans+nums[j+1]:ans-nums[j+1];
+              return hindi?"Sir, jawab hai "+fmtNum(ans)+".":"Sir, the answer is "+fmtNum(ans)+".";
+            }
+          }
+          return null;
+        }
+        function isHindi(q){
+          return /[\u0900-\u097F]/.test(q) ||
+            /\b(kya|hai|ho|kaise|kaun|karo|kar|lo|sunao|samjhao|batao|mera|mujhe|aap|tum|nahi|chahiye|lagao|likho|kitna|kab|kyun|theek|dhanyavaad|shukriya|namaste|baje|samay|tarikh|chutkula|shayari|hoga|hota|rupaye|ka|ke|aur|bhi|kal|aaj|abhi|bolo|bolna|hindi)\b/i.test(q);
+        }
+        function brain(raw){
+          var q=raw.trim(), low=q.toLowerCase(), hindi=isHindi(q);
+          var sir=userName?userName:"Sir";
+          function R(text,extra){ var r={text:text,hindi:hindi}; if(extra)for(var k in extra)r[k]=extra[k]; return r; }
+
+          if(/\b(stop|chup|ruk jao|band karo)\b/.test(low) && low.length<22)
+            return R(hindi?"Theek hai "+sir+", main chup ho gaya.":"As you wish, "+sir+".",{action:"stop"});
+          var nameM=low.match(/(?:mera naam|my name is|मेरा नाम)\s+([a-zA-Z\u0900-\u097F]+)/);
+          if(nameM){ userName=nameM[1].charAt(0).toUpperCase()+nameM[1].slice(1);
+            return R(hindi?"Khushi hui milkar, "+userName+". Ab main aapko isi naam se bulaunga."
+                           :"Pleased to meet you, "+userName+". I shall remember that."); }
+          if(/(note kar lo|note down|note karo|likh lo|yaad rakhna|नोट कर|नोट करो|लिख लो|याद रखना)/.test(low)){
+            var note=q.replace(/^(jarvis[ ,]*)?(note kar lo|note down|note karo|likh lo|yaad rakhna)[ ,:.-]*/i,"").trim();
+            if(!note) note=q;
+            note=note.charAt(0).toUpperCase()+note.slice(1);
+            return R(hindi?"Note kar liya, "+sir+": "+note+". Notes panel me save ho gaya hai."
+                           :"Noted, "+sir+": "+note,{action:"note",note:note});
+          }
+          if(/(email|mail|ईमेल|मेल).*(likho|banao|draft|write|लिखो|बनाओ)|draft.*(email|mail)/.test(low)){
+            var topic=q.replace(/.*?(email|mail)\s*(likho|banao|draft karo|write)?\s*(ke liye|for)?\s*/i,"").trim()||"general enquiry";
+            return R(hindi?"Email ka draft taiyaar hai, "+sir+". Right side panel me dekhiye — copy karke bhej sakte hain."
+                           :"Your email draft is ready, "+sir+". You will find it in the panel.",
+                     {action:"email",topic:topic});
+          }
+          var timerM=low.match(/(\d+(?:\.\d+)?)\s*(minute|min|second|sec|ghante|hour|मिनट|सेकंड|घंटे)/);
+          if(timerM && /(timer|alarm|reminder|yaad dilao|टाइमर|अलार्म|याद दिलाओ)/.test(low)){
+            var val=parseFloat(timerM[1]), unit=timerM[2];
+            var secs=/hour|ghante|घंटे/.test(unit)?val*3600:/min|मिनट/.test(unit)?val*60:val;
+            return R(hindi?"Timer laga diya, "+sir+". "+val+" "+unit+" baad main aapko bata dunga."
+                           :"Timer set for "+val+" "+unit+", "+sir+".",
+                     {action:"timer",seconds:Math.round(secs)});
+          }
+          if(/(youtube|google|whatsapp|gmail)/.test(low) && /(kholo|open|chalao|jao|खोलो|चलाओ)/.test(low)){
+            var sites={youtube:["YouTube","https://www.youtube.com"],google:["Google","https://www.google.com"],
+                       whatsapp:["WhatsApp Web","https://web.whatsapp.com"],gmail:["Gmail","https://mail.google.com"]};
+            for(var key in sites) if(low.indexOf(key)>-1)
+              return R(hindi?sites[key][0]+" ka link taiyaar hai, "+sir+". Neeche tap karke kholiye."
+                             :"Here is the link to "+sites[key][0]+", "+sir+".",
+                       {action:"link",label:"Open "+sites[key][0],url:sites[key][1]});
+          }
+          if(/(time|samay|baje|समय|बजे|टाइम)/.test(low)){
+            var now=new Date(), tstr=now.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true});
+            return R(hindi?"Sir, abhi "+tstr+" baje hain.":"The time is "+tstr+", "+sir+".");
+          }
+          if(/(date|tarikh|aaj ka din|day|तारीख|आज का दिन)/.test(low)){
+            var dstr=new Date().toLocaleDateString(hindi?"hi-IN":"en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+            return R(hindi?"Aaj "+dstr+" hai, "+sir+".":"Today is "+dstr+", "+sir+".");
+          }
+          if(/(tum kaun|aap kaun|who are you|tumhara naam|your name|तुम कौन|आप कौन|तुम्हारा नाम)/.test(low))
+            return R(hindi?"Main JARVIS hu, "+sir+" — aapka personal voice agent. Main notes bana sakta hu, email draft kar sakta hu, hisaab laga sakta hu aur padhai me madad kar sakta hu."
+                           :"I am JARVIS, "+sir+", your personal voice agent. I can take notes, draft emails, calculate, set timers and help you study.");
+          if(/(kya kar sakte|kya kya kar|what can you do|features|madad|help|क्या कर सकते|मदद)/.test(low))
+            return R(hindi?"Sir, main ye kar sakta hu: note kar lo bolne par notes, email ka draft, GST aur hisaab, timer, joke aur shayari, aur GST, AI, fibre optic jaise topic asaan bhasha me samjhana. Kuch bolkar dekhiye."
+                           :"I can take notes, draft emails, calculate GST, set timers, tell jokes, and explain topics like AI and fibre optics, "+sir+".");
+          if(/(joke|chutkula|चुटकुला)/.test(low)){ var jk=hindi?jokesHi:jokesEn; return R(jk[Math.floor(Math.random()*jk.length)]); }
+          if(/(shayari|shayri|poem|kavita|शायरी|कविता)/.test(low)) return R(shayari[Math.floor(Math.random()*shayari.length)]);
+          if(/(dhanyavaad|shukriya|thank|धन्यवाद|शुक्रिया)/.test(low))
+            return R(hindi?"Hamesha haazir hu, "+sir+".":"Always at your service, "+sir+".");
+          if(/(kaise ho|how are you|kya haal|कैसे हो|क्या हाल)/.test(low))
+            return R(hindi?"Main bilkul theek hu, "+sir+", saare system online hain. Aap sunaiye, aaj kya karna hai?"
+                           :"All systems are running perfectly, "+sir+". How may I assist you today?");
+          if(/^(hello|hi|hey|namaste|namaskar|jarvis|नमस्ते|नमस्कार)\b/.test(low)){
+            var h=new Date().getHours();
+            var greet=h<12?"Good morning":h<17?"Good afternoon":"Good evening";
+            return R(hindi?greet+", "+sir+". Main JARVIS haazir hu. Boliye, kya karna hai — note, email, hisaab ya kuch samjhau?"
+                           :greet+", "+sir+". JARVIS at your service. What shall we do today?");
+          }
+          if(/(govt|sarkar|government).*(explain|samjha|bata|bol)|explain.*(govt|sarkar)/.test(low))
+            return R(hindi?"Sir, govt ko aise boliye: hum ek bilkul free AI model bana rahe hain jo hamare apne computer par chalega. Data bahar nahi jayega, ye Hindi Hinglish aur English me bolega, cyber security me madad karega aur har mahine ka kharcha zero hoga. Funding mile to 128 GB RAM, 4 GPU aur 10 TB storage wala system assemble karke ise top quality par le jayenge. Poori ready script neeche Free AI Model wale hisse me likhi hai."
+                           :"Tell them this, "+sir+": we are building a completely free AI model that runs on our own computer. Its data never leaves our premises, it speaks Hindi, Hinglish and English, it assists with defensive cyber security, and it has zero monthly cost. With funding we will assemble 128 GB RAM, four GPUs and 10 TB storage for top-notch quality. The full ready script is in the Free AI Model section below.");
+          if(/(artex|cyber security|security feature)/.test(low))
+            return R(hindi?"Sir, ARTEX-style features matlab defensive cyber security: scam aur fraud ki pehchan, suspicious activity par turant alert, secure password aur system config ki guidance. Matlab model sirf jawab nahi dega, system ki suraksha me bhi madad karega."
+                           :"ARTEX-style features mean defensive cyber security, "+sir+": scam and fraud detection, instant alerts on suspicious activity, and secure password and configuration guidance. The model will not just answer — it will help protect the system.");
+          if(/(hardware|assemble|threadripper|gpu|nas drive|power backup|ups|inverter|ram kitni|storage)/.test(low))
+            return R(hindi?"Sir, hardware list ye hai: AMD Threadripper 7960X processor lagbhag 1.3 lakh ka, 4 GPU divide karke kul 48 GB VRAM, 128 GB RAM yani 4 guna 32 GB, 10 TB storage ke saath NAS drive, Threadripper motherboard, 1600 watt power supply, Ubuntu Linux, aur bijli ke liye UPS ya inverter power backup. Ek bada 48 GB GPU akela lagbhag 6.75 lakh ka hai, isiliye divide karna sasta padega. Funding milte hi assemble karenge."
+                           :"The hardware list, "+sir+": AMD Threadripper 7960X at about 1.3 lakh rupees, four GPUs totalling 48 GB VRAM, 128 GB RAM as four 32 GB sticks, 10 TB storage with a NAS drive, a Threadripper motherboard, a 1600 watt power supply, Ubuntu Linux, and UPS or inverter power backup. One big 48 GB GPU alone costs about 6.75 lakh, so dividing into four is cheaper. We assemble it as soon as funding arrives.");
+          if(/(qualities|khoobi|khoobiyan|free ai model|free model|model ki|model ke fayde|top notch)/.test(low))
+            return R(hindi?"Sir, hamare free AI model ki khoobiyan ye hain. Ek, bilkul free, har mahine ka kharcha zero. Do, top notch quality ka lakshya, top paid model ke barabar. Teen, ARTEX-style defensive cyber security. Chaar, Hindi Hinglish aur English voice. Paanch, data apne PC aur NAS par, full privacy. Chhe, offline bhi chalega. Saat, apna hardware: 128 GB RAM, 4 GPU, 10 TB storage. Aath, power backup ready. Nau, fibre network aur GST hisaab me expert. Das, govt kaam, tender aur letter draft ke liye ready. Gyarah, study helper. Aur barah, badhta hua system, 2 GPU se 4 GPU tak. Poori list neeche likhi hai, wahan se copy ya download bhi kar sakte hain."
+                           :"The qualities of our free AI model, "+sir+": one, completely free with zero monthly cost. Two, top-notch quality targeting the best paid models. Three, ARTEX-style defensive cyber security. Four, Hindi, Hinglish and English voice. Five, data stays on our own PC and NAS for full privacy. Six, it works offline. Seven, our own hardware: 128 GB RAM, four GPUs, 10 TB storage. Eight, power backup ready. Nine, expert in fibre networks and GST calculations. Ten, ready for government work, tenders and letter drafts. Eleven, a study helper. Twelve, scalable from two GPUs to four. The full list is written below and can be copied or downloaded.");
+          var math=tryMath(low,hindi);
+          if(math) return R(math);
+          for(var i=0;i<knowledge.length;i++){
+            var hit=knowledge[i].k.some(function(k){ return low.indexOf(k)>-1; });
+            if(hit && knowledge[i].t) return R(hindi?knowledge[i].t:(knowledge[i].en||knowledge[i].t));
+          }
+          if(/(weather|mausam|मौसम)/.test(low))
+            return R(hindi?"Sir, is demo version me weather service connected nahi hai. Full version me main live mausam bhi bataunga."
+                           :"Weather is not connected in this demo version, "+sir+".");
+          return R(hindi?"Samajh gaya, "+sir+", lekin is demo me main ye wala kaam abhi seekh raha hu. Aap mujhse note, email draft, GST hisaab, timer, joke ya koi topic samjhane ko bol sakte hain."
+                         :"I understand, "+sir+", but that skill is still being added. Try asking me for a note, an email draft, a GST calculation, a timer, or an explanation.");
+        }
+
+        /* ---------- actions ---------- */
+        function renderNotes(){
+          var list=$("notesList"); list.innerHTML="";
+          $("notesEmpty").style.display=notes.length?"none":"block";
+          notes.forEach(function(n){
+            var li=document.createElement("li");
+            var s=document.createElement("span"); s.textContent=n.text;
+            var t=document.createElement("time"); t.textContent=n.time;
+            li.appendChild(s); li.appendChild(t); list.appendChild(li);
+          });
+        }
+        function makeDraft(topic){
+          var subj=topic.charAt(0).toUpperCase()+topic.slice(1);
+          var body="Subject: "+subj+"\n\nRespected Sir/Madam,\n\n"+
+            "I am writing regarding "+topic+". Kindly look into this matter and let me know the next steps at the earliest.\n\n"+
+            "Thank you for your time and support.\n\nRegards,\n"+(userName||"Abhishek Singh")+"\n21STREET WIRELAB FIBERNET PVT. LTD.";
+          $("draftText").textContent=body;
+          $("draftPanel").hidden=false;
+          $("mailDraft").href="mailto:?subject="+encodeURIComponent(subj)+"&body="+encodeURIComponent(body);
+          $("draftPanel").scrollIntoView({behavior:"smooth",block:"nearest"});
+        }
+        function beep(){
+          try{
+            audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+            [880,880,1320].forEach(function(f,i){
+              var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+              o.frequency.value=f; o.type="sine";
+              g.gain.setValueAtTime(.0001,audioCtx.currentTime+i*.35);
+              g.gain.exponentialRampToValueAtTime(.25,audioCtx.currentTime+i*.35+.05);
+              g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+i*.35+.3);
+              o.connect(g); g.connect(audioCtx.destination);
+              o.start(audioCtx.currentTime+i*.35); o.stop(audioCtx.currentTime+i*.35+.32);
+            });
+          }catch(e){}
+        }
+        function startTimer(seconds){
+          clearInterval(timerInt);
+          timerEnd=Date.now()+seconds*1000;
+          $("timerBox").style.display="block";
+          function upd(){
+            var left=Math.max(0,Math.round((timerEnd-Date.now())/1000));
+            var m=Math.floor(left/60), s=left%60;
+            $("timerText").textContent=(m<10?"0":"")+m+":"+(s<10?"0":"")+s;
+            if(left<=0){
+              clearInterval(timerInt); $("timerBox").style.display="none";
+              beep();
+              var msg=lastHindi?"Sir, timer khatam ho gaya hai. Samay pura ho gaya.":"Sir, your timer is complete. Time is up.";
+              addMsg("jarvis",msg); speak(msg,lastHindi);
+            }
+          }
+          upd(); timerInt=setInterval(upd,500);
+        }
+        $("timerCancel").addEventListener("click",function(){
+          clearInterval(timerInt); $("timerBox").style.display="none";
+        });
+
+        function handle(raw){
+          var text=(raw||"").trim(); if(!text) return;
+          hideNotice();
+          addMsg("user",text);
+          setState("thinking","Thinking",isHindi(text)?"Soch raha hu…":"Thinking…");
+          /* Reply synchronously: a setTimeout here put speak() outside the
+             tap gesture, and iOS then refused to play the voice at all. */
+          var r;
+          try{ r=brain(text); }
+          catch(e){
+            var hindi=isHindi(text);
+            r={hindi:hindi,text:hindi?"Maaf kijiye Sir, kuch gadbad ho gayi. Dobara boliye ya type kijiye."
+                                     :"Sorry Sir, something went wrong. Please say that again, or type it below."};
+          }
+          if(r.action==="link"){
+            addMsg("jarvis",null,escapeHtml(r.text)+' <a href="'+r.url+'" target="_blank" rel="noopener">'+escapeHtml(r.label)+" →</a>");
+          } else addMsg("jarvis",r.text);
+          if(r.action==="note"){
+            notes.unshift({text:r.note,time:new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true})});
+            renderNotes();
+          }
+          if(r.action==="email") makeDraft(r.topic);
+          if(r.action==="timer") startTimer(r.seconds);
+          if(r.action==="stop"){ stopSpeaking();
+            setState("standby","Standby",r.hindi?"Mic dabaiye aur boliye.":"Tap the mic and speak."); return; }
+          speak(r.text,r.hindi);
+        }
+
+        /* ---------- recognition ---------- */
+        var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+        var recog=null, listening=false;
+        function startListening(){
+          if(!SR){
+            showNotice("Sir, is browser me mic se sunna available nahi hai — neeche type karke ASK dabaiye, jawab awaaz me milega. Mic ke liye Chrome ya Safari me kholiye. (Voice input is not available here — type below and JARVIS will reply by voice.)");
+            $("typeInput").focus();
+            return;
+          }
+          if(listening){ recog.stop(); return; }
+          hideNotice();
+          stopSpeaking();
+          recog=new SR();
+          recog.lang=lang; recog.interimResults=true; recog.maxAlternatives=1;
+          var finalText="", interimText="";
+          recog.onstart=function(){
+            listening=true;
+            setState("listening","Listening",lang==="hi-IN"?"Sun raha hu… boliye, "+(userName||"Sir")+".":"Listening… please speak, "+(userName||"Sir")+".");
+          };
+          recog.onresult=function(ev){
+            var interim="";
+            for(var i=ev.resultIndex;i<ev.results.length;i++){
+              if(ev.results[i].isFinal) finalText+=ev.results[i][0].transcript;
+              else interim+=ev.results[i][0].transcript;
+            }
+            interimText=interim;
+            subtitleEl.innerHTML='<span class="heard">“'+escapeHtml(finalText+interim)+'”</span>';
+          };
+          recog.onerror=function(ev){
+            listening=false;
+            setState("standby","Standby",lastHindi?"Mic dabaiye aur boliye — ya neeche type kijiye.":"Tap the mic and speak — or type below.");
+            if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){
+              showNotice("Sir, is app/browser me mic ki permission nahi mili, isliye main sun nahi paya. Neeche type karke ASK dabaiye — jawab awaaz me hi milega. Mic ke liye page ko Chrome ya Safari me kholkar mic Allow kijiye. (Microphone permission was not granted — please type below; JARVIS will still reply by voice.)");
+              $("typeInput").focus();
+            }
+            else if(ev.error==="no-speech")
+              showNotice("Sir, kuch sunai nahi diya. Mic ke paas bolkar dobara try kijiye, ya neeche type kijiye. (I could not hear anything — please try again, or type below.)");
+            else if(ev.error==="network"){
+              showNotice("Sir, voice sunne wali service tak connection nahi ban paya. Neeche type karke ASK dabaiye — jawab awaaz me milega. (Speech service unreachable — please type below; JARVIS will still reply by voice.)");
+              $("typeInput").focus();
+            }
+            else if(ev.error!=="aborted")
+              showNotice("Sir, voice recognition me dikkat aayi ("+ev.error+"). Dobara try kijiye, ya neeche type kijiye — jawab awaaz me milega.");
+          };
+          recog.onend=function(){
+            listening=false;
+            /* Some browsers end without ever marking the transcript final;
+               reply to what was heard instead of discarding it. */
+            var heard=(finalText||interimText).trim();
+            if(heard) handle(heard);
+            else if(state==="listening")
+              setState("standby","Standby",lastHindi?"Mic dabaiye aur boliye — ya neeche type kijiye.":"Tap the mic and speak — or type below.");
+          };
+          try{ recog.start(); }catch(e){ listening=false; }
+        }
+        micBtn.addEventListener("click",function(){
+          if(!greeted && !listening){
+            greeted=true;
+            var h=new Date().getHours();
+            var greet=(h<12?"Good morning":h<17?"Good afternoon":"Good evening")+
+              ", Sir. I am JARVIS, your voice agent. Please speak — in English or Hindi, I will reply in the same language.";
+            addMsg("jarvis",greet);
+            /* Greet by voice even where mic recognition is unavailable, so
+               the first tap always gets a spoken reply; then listen, or
+               point to the type box. The speak watchdog guarantees this
+               callback runs even if the browser never fires onend. */
+            speak(greet,false,function(){
+              if(SR) startListening();
+              else{
+                showNotice("Sir, is browser me mic se sunna available nahi hai. Neeche type karke ASK dabaiye — jawab awaaz me hi milega. Mic ke liye Chrome ya Safari me kholiye. (Voice input is not available here — type below and JARVIS will reply by voice.)");
+                $("typeInput").focus();
+              }
+            });
+            return;
+          }
+          startListening();
+        });
+
+        /* ---------- controls ---------- */
+        function setLang(l){
+          lang=l;
+          $("langHi").setAttribute("aria-pressed",l==="hi-IN"?"true":"false");
+          $("langEn").setAttribute("aria-pressed",l==="en-IN"?"true":"false");
+          lastHindi=(l==="hi-IN");
+          setState(state,state==="standby"?"Standby":statusEl.textContent,
+            l==="hi-IN" ? "Mic dabaiye aur Hindi me boliye — jawab bhi Hindi me milega."
+                        : "Tap the mic and speak in English — Hindi me bologe to jawab Hindi me milega.");
+        }
+        $("langHi").addEventListener("click",function(){ setLang("hi-IN"); });
+        $("langEn").addEventListener("click",function(){ setLang("en-IN"); });
+        $("convMode").addEventListener("click",function(){
+          conversation=!conversation;
+          this.setAttribute("aria-pressed",conversation?"true":"false");
+          if(conversation) showNotice("Conversation Mode ON — the mic will reopen automatically after each reply. Tap again to turn it off.");
+          else hideNotice();
+        });
+        $("testVoice").addEventListener("click",function(){
+          greeted=true;
+          var msg="Sir, awaaz test safal hai. Main JARVIS hu aur main jawab de raha hu. Voice test successful — I can reply, Sir.";
+          addMsg("jarvis",msg);
+          speak(msg,true);
+        });
+        $("stopBtn").addEventListener("click",function(){
+          stopSpeaking();
+          if(listening&&recog) recog.stop();
+          setState("standby","Standby",lastHindi?"Mic dabaiye aur boliye — ya neeche type kijiye.":"Tap the mic and speak — or type below.");
+        });
+        $("typeForm").addEventListener("submit",function(ev){
+          ev.preventDefault();
+          var v=$("typeInput").value; $("typeInput").value="";
+          handle(v);
+        });
+        document.querySelectorAll("[data-say]").forEach(function(btn){
+          btn.addEventListener("click",function(){ greeted=true; handle(btn.getAttribute("data-say")); });
+        });
+        $("copyDraft").addEventListener("click",function(){
+          var text=$("draftText").textContent, btn=this;
+          function done(){ btn.textContent="Copied ✓"; setTimeout(function(){btn.textContent="Copy Draft";},1800); }
+          if(navigator.clipboard&&navigator.clipboard.writeText)
+            navigator.clipboard.writeText(text).then(done,function(){ fallback(); });
+          else fallback();
+          function fallback(){
+            var ta=document.createElement("textarea"); ta.value=text;
+            document.body.appendChild(ta); ta.select();
+            try{document.execCommand("copy");}catch(e){}
+            ta.remove(); done();
+          }
+        });
+        $("downloadNotes").addEventListener("click",function(){
+          if(!notes.length){ showNotice("Create a note first — say “Note down…” — then download."); return; }
+          var content="JARVIS Notes — "+new Date().toLocaleString("en-IN")+"\n\n"+
+            notes.slice().reverse().map(function(n,i){ return (i+1)+". ["+n.time+"] "+n.text; }).join("\n");
+          var a=document.createElement("a");
+          a.href=URL.createObjectURL(new Blob([content],{type:"text/plain"}));
+          a.download="jarvis-notes.txt"; a.click();
+          setTimeout(function(){ URL.revokeObjectURL(a.href); },2000);
+        });
+        $("clearNotes").addEventListener("click",function(){ notes=[]; renderNotes(); });
+
+        function qualitiesText(){
+          var lines=["JARVIS FREE AI MODEL — KHOOBIYON KI LIST (Govt ko explain karne ke liye)",""];
+          document.querySelectorAll("#qualitiesList .quality").forEach(function(q,i){
+            lines.push((i+1)+". "+q.querySelector("b").textContent);
+            lines.push("   "+q.querySelector("p").textContent);
+          });
+          lines.push("","HARDWARE BLUEPRINT — ASSEMBLE LIST");
+          document.querySelectorAll(".hwrow").forEach(function(r){
+            lines.push("- "+r.querySelector("span").textContent+": "+r.querySelector("b").textContent);
+          });
+          lines.push("","GOVT KO BOLNE KE LIYE (HINGLISH)");
+          lines.push(document.querySelectorAll(".pitch")[0].textContent.replace(/^HINGLISH ME BOLNE KE LIYE/,"").trim());
+          lines.push("","IN ENGLISH");
+          lines.push(document.querySelectorAll(".pitch")[1].textContent.replace(/^IN ENGLISH/,"").trim());
+          return lines.join("\n");
+        }
+        $("copyQualities").addEventListener("click",function(){
+          var text=qualitiesText(), btn=this;
+          function done(){ btn.textContent="Copied ✓"; setTimeout(function(){btn.textContent="Copy Khoobi List";},1800); }
+          if(navigator.clipboard&&navigator.clipboard.writeText)
+            navigator.clipboard.writeText(text).then(done,function(){ fallback(); });
+          else fallback();
+          function fallback(){
+            var ta=document.createElement("textarea"); ta.value=text;
+            document.body.appendChild(ta); ta.select();
+            try{document.execCommand("copy");}catch(e){}
+            ta.remove(); done();
+          }
+        });
+        $("downloadQualities").addEventListener("click",function(){
+          var a=document.createElement("a");
+          a.href=URL.createObjectURL(new Blob([qualitiesText()],{type:"text/plain"}));
+          a.download="jarvis-free-ai-model-khoobi-list.txt"; a.click();
+          setTimeout(function(){ URL.revokeObjectURL(a.href); },2000);
+        });
+
+        if(!SR)
+          showNotice("Sir, is browser me mic se sunna available nahi hai — neeche type karke ASK dabaiye, jawab awaaz me milega. Mic ke liye Chrome ya Safari me kholiye aur mic Allow kijiye. (Voice input is not available here — type below and JARVIS will reply by voice.)");
+      })();
+    </script>
+  </body>
+</html>
